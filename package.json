@@ -1,6 +1,6 @@
 {
   "name": "salah-counter",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "عدّاد الصلاة — offline rak'ah counter for Android",
   "scripts": {

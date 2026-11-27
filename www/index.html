@@ -222,6 +222,12 @@
   .live.near{color:var(--gold);}
   .live.near i{background:var(--gold);box-shadow:0 0 0 5px rgba(230,192,123,.18);}
   .live b{font-weight:300;color:var(--faint);}
+  .hits{font-size:12.5px;color:var(--muted);font-weight:300;margin:8px 2px 0;line-height:1.7;}
+  .hits.got{color:var(--gold);}
+  .diag{margin:18px 2px 0;padding-top:12px;border-top:1px dashed var(--hair);
+        font-size:11px;line-height:1.75;color:var(--faint);font-weight:300;}
+  .diag b{font-weight:400;color:var(--muted);}
+  .diag bdi{direction:ltr;unicode-bidi:isolate;}
 
   .trow{display:flex;align-items:center;justify-content:space-between;gap:16px;
         margin-top:24px;padding-top:20px;border-top:1px solid var(--hair);}
@@ -370,6 +376,7 @@
         </div>
         <div class="ends"><span id="endMin"></span><span id="endMax"></span></div>
         <div class="live" id="live"><i></i><span id="liveTxt">قرّب يدك من أعلى الجوال لتجربته</span><b id="liveRead"></b></div>
+        <p class="hits" id="hits"></p>
         <p class="note" id="binNote" hidden>حساس جوالك لا يقيس المسافة، بل يعرف «قريب» و«بعيد» فقط، فيعمل على مسافة ثابتة يحددها الجوال ولن يغيّرها المؤشر.</p>
 
         <div class="trow">
@@ -379,6 +386,7 @@
           </div>
           <button class="sw" id="swFlip" role="switch" aria-checked="false" aria-labelledby="hFlip"><i></i></button>
         </div>
+        <p class="diag" id="diag"></p>
       </div>
     </div>
 
@@ -533,8 +541,9 @@ var Prox=(function(){
   var C=window.Capacitor;
   var bridge=!!(C&&typeof C.nativePromise==='function'&&typeof C.addListener==='function'&&
                 C.isNativePlatform&&C.isNativePlatform());
-  var info=null,handle=null,cb=null,seen={},kinds=0,changes=0,prev=null,last=null;
-  function call(m){return C.nativePromise('Proximity',m,{});}
+  var info=null,handle=null,cb=null,watch=null,state={},seen={},kinds=0,changes=0,prev=null,last=null;
+  function call(m,o){return C.nativePromise('Proximity',m,o||{});}
+  function told(){if(watch)watch(state);}
   function note(r){
     var k=String(Math.round(r.d*10)/10);
     if(!seen[k]){seen[k]=1;kinds++;}
@@ -545,28 +554,42 @@ var Prox=(function(){
     probe:function(){
       if(info)return Promise.resolve(info);
       if(!bridge){info={available:false,why:'web'};return Promise.resolve(info);}
-      return call('info').then(function(r){
-        info={available:!!(r&&r.available),why:'none',maxRange:+(r&&r.maxRange)||5};
+      // a native call that never answers must not leave Settings waiting forever
+      var late=new Promise(function(res,rej){setTimeout(function(){rej(new Error('no answer'));},4000);});
+      return Promise.race([call('info'),late]).then(function(r){
+        info={available:!!(r&&r.available),why:'none',maxRange:+(r&&r.maxRange)||5,
+              sensors:(r&&r.sensors)||[],screenOff:!!(r&&r.screenOff)};
         return info;
-      },function(){info={available:false,why:'none'};return info;});
+      },function(e){info={available:false,why:'error',err:(e&&e.message)||String(e)};return info;});
     },
     ok:function(){return !!(info&&info.available);},
     why:function(){return info?info.why:'';},
     maxRange:function(){return clamp((info&&info.maxRange)||5,1,10);},
     last:function(){return last;},
+    info:function(){return info;},
+    state:function(){return state;},
+    watch:function(fn){watch=fn;},
     // true: only ever reports two values (near/far at a fixed hardware distance)
     // false: reports real distances; null: not enough readings yet
     binary:function(){return kinds>=3?false:(kinds===2&&changes>=2?true:null);},
     start:function(fn){
       cb=fn;
       if(!this.ok()||handle)return;
+      state={starting:true,readings:0};told();
       handle=C.addListener('Proximity','change',function(d){
         if(!d||typeof d.distance!=='number')return;
-        var r={d:d.distance,max:+d.maxRange||info.maxRange,t:Date.now()};
+        var r={d:d.distance,max:+d.maxRange||info.maxRange,src:d.src||'',t:Date.now()};
+        state.readings++;state.src=r.src;
         note(r);
         if(cb)cb(r);
+        told();
       });
-      call('start').catch(function(){});
+      // screenOff: the call-style route, which some phones need before they power the sensor
+      call('start',{screenOff:true}).then(function(o){
+        state.starting=false;state.ok=true;state.listening=o?o.listening:0;state.screenOff=!!(o&&o.screenOff);told();
+      },function(e){
+        state.starting=false;state.ok=false;state.err=(e&&e.message)||String(e);told();
+      });
     },
     stop:function(){
       cb=null;
@@ -704,7 +727,7 @@ document.addEventListener('pointerdown',function(e){
   if(S.screen!=='count')return;
   if(e.isPrimary===false)return;
   var onButton=!!e.target.closest('.ui,.btn,.tile');
-  if(proxOn()){
+  if(proxOn()&&!PX.dead){
     // the sensor counts now; a hand reaching for a button must not
     if(onButton)handGuard();
     else if(Date.now()-tapHintAt>3000){tapHintAt=Date.now();toast('العدّ الآن بحساس القرب');}
@@ -720,20 +743,28 @@ document.addEventListener('pointerdown',function(e){
 },{passive:true});
 
 /* ---------------- counting by proximity sensor ---------------- */
-var PX={near:false,farSince:0,readyAt:0,t:null};
+var PX={near:false,farSince:0,readyAt:0,t:null,dt:null,got:false,dead:false};
 function chip(state){
   var c=$('pchip');
   c.classList.toggle('wait',state==='wait');
   c.classList.toggle('near',state==='near');
-  $('pchipTxt').textContent=Date.now()<PX.readyAt?'ضع الجوال مكانه':'حساس القرب جاهز';
+  $('pchipTxt').textContent=PX.dead?'الحساس لا يستجيب، العدّ باللمس'
+    :(Date.now()<PX.readyAt?'ضع الجوال مكانه':'حساس القرب جاهز');
 }
 function proxCount(){
-  PX.near=false;PX.farSince=0;PX.readyAt=Date.now()+PROX_GRACE;
+  PX.near=false;PX.farSince=0;PX.readyAt=Date.now()+PROX_GRACE;PX.got=false;PX.dead=false;
   chip('wait');
-  clearTimeout(PX.t);
-  PX.t=setTimeout(function(){chip(PX.near?'near':'ready');},PROX_GRACE+50);
+  clearTimeout(PX.t);clearTimeout(PX.dt);
+  PX.t=setTimeout(function(){if(!PX.dead)chip(PX.near?'near':'ready');},PROX_GRACE+50);
+  // a working sensor reports its state as soon as it starts; silence means it isn't
+  PX.dt=setTimeout(function(){
+    if(PX.got||S.screen!=='count')return;
+    PX.dead=true;chip('dead');toast('الحساس لا يستجيب، العدّ باللمس');
+  },3000);
   Prox.start(function(r){
     var now=Date.now();
+    PX.got=true;
+    if(PX.dead){PX.dead=false;}
     if(!isNear(r.d)){
       if(PX.near||!PX.farSince)PX.farSince=now;
       PX.near=false;
@@ -750,7 +781,7 @@ function proxCount(){
     tick();
   });
 }
-function proxStop(){clearTimeout(PX.t);Prox.stop();}
+function proxStop(){clearTimeout(PX.t);clearTimeout(PX.dt);PX.dead=false;Prox.stop();}
 // A sensor count right before a button press was the hand reaching for the
 // phone (picking it up to end an open prayer, or to press تراجع). Take it back.
 function handGuard(){
@@ -879,6 +910,7 @@ function openSettings(){
   Prox.probe().then(function(){paintSettings();liveStart();});
 }
 function closeSettings(){
+  Prox.watch(null);
   Prox.stop();
   paintMode();
   show('home');
@@ -890,14 +922,15 @@ function paintSettings(){
     if(b.getAttribute('data-v')==='prox')b.disabled=!ok;
   });
   $('modeNote').textContent=prox&&ok
-    ?'ضع الجوال على السجادة مكان سجودك ووجهه للأعلى، فيُحسب السجود حين يقترب رأسك من أعلى الجوال، حيث الحساس.'
+    ?'ضع الجوال على السجادة مكان سجودك ووجهه للأعلى. حين يقترب رأسك من أعلى الجوال، حيث الحساس، تنطفئ الشاشة كما في المكالمات ويُحسب السجود.'
     :'المس أي مكان في الشاشة عند كل سجود.';
   var why=Prox.why();
   $('proxNA').hidden=ok||!why;
   $('proxNA').textContent=why==='web'?'حساس القرب يعمل في تطبيق الأندرويد فقط، لا في المتصفح.'
+                        :why==='error'?'تعذّر الوصول إلى الحساس ('+(Prox.info().err||'')+').'
                                      :'لم يُعثر على حساس قرب في هذا الجوال.';
   $('proxBox').hidden=!(prox&&ok);
-  if(prox&&ok){paintDist();paintLive(Prox.last());}
+  if(prox&&ok){paintDist();paintLive(Prox.last());paintDiag();}
   $('swFlip').setAttribute('aria-checked',String(!!CFG.flip));
   $('szVal').textContent=ar(Math.round(CFG.scale*100))+'٪';
   $('szDown').disabled=CFG.scale<=SCALE_MIN+0.001;
@@ -932,9 +965,37 @@ function paintLive(r){
   mark.style.right=trackPos(frac(r.d));
   mark.className='mark on'+(near?' near':'');
 }
+// the test counts each time something comes near: with the call-style route the
+// screen goes dark while the hand is there, so the count is what you see after
+var LIVE={near:false,hits:0};
+function paintHits(){
+  var h=$('hits');
+  h.classList.toggle('got',LIVE.hits>0);
+  h.textContent=LIVE.hits>0
+    ?'رُصد الاقتراب '+(LIVE.hits===1?'مرة واحدة':(LIVE.hits===2?'مرتين':ar(LIVE.hits)+' مرات'))
+    :'غطِّ أعلى الجوال بيدك: تنطفئ الشاشة، وحين ترفعها يزيد هذا العدد.';
+}
+function paintDiag(){
+  var i=Prox.info()||{},s=Prox.state(),lines=[];
+  var names=(i.sensors||[]).map(function(x){return '<bdi>'+esc(x.name)+(x.wake?' (wake)':'')+'</bdi>';});
+  lines.push('<b>الحساسات:</b> '+(names.length?names.join('، '):'لا شيء'));
+  lines.push('<b>وضع المكالمات:</b> '+(i.screenOff?(s.screenOff?'مفعّل':'مدعوم'):'غير مدعوم'));
+  lines.push('<b>الحالة:</b> '+(s.starting?'يبدأ…':s.ok?'يعمل، يستمع لـ '+ar(s.listening||0)+' حساس'
+                               :s.err?'تعذّر التشغيل: <bdi>'+esc(s.err)+'</bdi>':'متوقف'));
+  lines.push('<b>القراءات:</b> '+ar(s.readings||0)+(s.src?'، آخرها من <bdi>'+esc(s.src)+'</bdi>':''));
+  $('diag').innerHTML=lines.join('<br>');
+}
+function esc(x){return String(x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function liveStart(){
   if(S.screen!=='set'||!proxOn())return;
-  Prox.start(function(r){paintLive(r);});
+  LIVE.near=false;LIVE.hits=0;paintHits();
+  Prox.watch(function(){if(S.screen==='set')paintDiag();});
+  Prox.start(function(r){
+    var near=isNear(r.d);
+    if(near&&!LIVE.near){LIVE.hits++;paintHits();}
+    LIVE.near=near;
+    paintLive(r);
+  });
 }
 
 $('bSet').addEventListener('click',openSettings);
@@ -944,7 +1005,7 @@ $('seg').addEventListener('click',function(e){
   if(!b||b.disabled)return;
   CFG.mode=b.getAttribute('data-v');saveCfg();
   paintSettings();
-  if(proxOn())liveStart();else Prox.stop();
+  if(proxOn())liveStart();else{Prox.watch(null);Prox.stop();}
 });
 $('dist').addEventListener('input',function(){
   CFG.dist=+this.value;saveCfg();

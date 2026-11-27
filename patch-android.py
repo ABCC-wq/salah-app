@@ -6,7 +6,7 @@ can't do on its own, then leaves the rest of the generated project untouched.
   1. MainActivity: screen stays awake (a sleeping screen eats touches) and the
      proximity sensor plugin is registered; native/ProximityPlugin.java is
      copied in next to it
-  2. VIBRATE permission, so navigator.vibrate() confirms each count
+  2. VIBRATE and WAKE_LOCK permissions (count buzz; call-style proximity)
   3. portrait lock
   4. versionName from package.json, versionCode from the CI run number
   5. every build signed with the same key, from repo secrets
@@ -48,13 +48,17 @@ print("added ProximityPlugin")
 mf = root / "AndroidManifest.xml"
 xml = mf.read_text()
 
-if "android.permission.VIBRATE" not in xml:
-    xml = xml.replace(
-        "    <application",
-        '    <uses-permission android:name="android.permission.VIBRATE" />\n\n    <application',
-        1,
-    )
-    print("added VIBRATE permission")
+# VIBRATE: navigator.vibrate() confirms each count.
+# WAKE_LOCK: the proximity plugin holds the call-style screen-off lock, which is
+# what makes some phones (Galaxy Note 20 Ultra) actually power the sensor.
+for perm in ("VIBRATE", "WAKE_LOCK"):
+    if f"android.permission.{perm}" not in xml:
+        xml = xml.replace(
+            "    <application",
+            f'    <uses-permission android:name="android.permission.{perm}" />\n    <application',
+            1,
+        )
+        print(f"added {perm} permission")
 
 if "android:screenOrientation" not in xml:
     xml, n = re.subn(

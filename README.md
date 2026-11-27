@@ -30,9 +30,13 @@ Open them from the sliders icon at the top of the prayer list.
 - **طريقة العدّ**: count each sujood by touching the screen, or with the
   proximity sensor. For the sensor, lay the phone face-up on the prayer mat
   where you prostrate; it counts when your head comes near the top of the phone,
-  where the sensor sits. Taps on the screen don't count in this mode.
+  where the sensor sits. As in a phone call, the screen goes dark while your
+  head is over it and lights up again when you rise. Taps on the screen don't
+  count in this mode.
 - **مسافة التفعيل**: how close counts as "near", in cm. The slider shows the
-  sensor's live reading as a marker, so you can test it with your hand. Most
+  sensor's live reading as a marker, and the line under it counts every time
+  something came near, so you can test it with your hand (the screen goes dark
+  while your hand covers the sensor; the count is what you see afterwards). Most
   phones only report near/far at a distance fixed in hardware; the app notices
   this and says so, because on those phones the slider has no effect.
 - **اقلب الشاشة**: draws the counter upside down, for when the phone lies with
@@ -50,6 +54,8 @@ is disabled with a note.
   flicker during one sujood isn't counted twice. The 1.5 s cooldown between
   counts still applies.
 - Nothing counts while تشهد is on screen.
+- If the sensor sends nothing at all in the first 3 s of a prayer, the counter
+  says so and counts by touch for that prayer instead.
 - If a button is pressed within 4 s of a sensor count, that count was your hand
   reaching for the phone, not your head, and it's taken back (with a short
   note on screen). This is what keeps "إنهاء الصلاة" on an open prayer from
@@ -87,7 +93,13 @@ instead of `python3`, then `gradlew.bat assembleDebug` inside `android\`.
 
 `patch-android.py` runs after the Android project is generated and:
 
-- registers the proximity sensor plugin (`native/ProximityPlugin.java`)
+- registers the proximity sensor plugin (`native/ProximityPlugin.java`). Some
+  phones (a Galaxy Note 20 Ultra, for one) give ordinary apps a single cached
+  reading and never power the sensor. The plugin therefore uses the route phone
+  calls use, a proximity screen-off wake lock, listens on every proximity sensor
+  the phone lists, and also treats the screen going dark while the phone stays
+  awake as "near". Settings shows what it found under the sensor options.
+- adds the `WAKE_LOCK` permission that route needs
 - keeps the screen awake while the app is open, so it never sleeps mid-prayer
   and swallows touches
 - adds the `VIBRATE` permission, so each count gives a short buzz
