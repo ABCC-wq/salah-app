@@ -25,6 +25,7 @@
     --a:#0A0D14; --b:#131A2B;           /* current ambient pair */
     --tash-a:#0B3A2C; --tash-b:#17604A; /* tashahhud emerald */
     --ease:cubic-bezier(.22,.61,.36,1);
+    --scale:1;                          /* حجم العناصر, set from Settings */
   }
   html,body{height:100%;overflow:hidden;overscroll-behavior:none;}
   body{
@@ -34,6 +35,7 @@
     touch-action:manipulation;
   }
   #stage{position:fixed;inset:0;height:100dvh;}
+  button:focus-visible,input:focus-visible{outline:2px solid rgba(230,192,123,.65);outline-offset:2px;}
 
   /* ---------- background layers ---------- */
   #bgBase{position:absolute;inset:0;background:linear-gradient(165deg,var(--a) 0%,var(--b) 100%);
@@ -51,9 +53,20 @@
     opacity:0;transform:scale(.985);pointer-events:none;
     transition:opacity .45s var(--ease),transform .45s var(--ease);}
   .screen.on{opacity:1;transform:none;pointer-events:auto;}
+  /* the size setting scales everything drawn on a screen, layout included */
+  .screen,#tash,#toast{zoom:var(--scale);}
+
+  .iconbtn{position:absolute;top:calc(env(safe-area-inset-top) + 10px);width:44px;height:44px;border-radius:14px;
+    display:grid;place-items:center;background:none;border:none;color:var(--muted);cursor:pointer;
+    transition:background .2s,color .2s;}
+  .iconbtn:active{background:rgba(255,255,255,.07);color:var(--ink);}
+  .iconbtn svg{width:22px;height:22px;}
 
   /* ---------- home ---------- */
-  #home{justify-content:center;gap:18px;}
+  #home{gap:18px;overflow-y:auto;}
+  #home .head{margin-top:auto;}       /* centred when it fits, scrolls from the top when it doesn't */
+  #home .foot{margin-bottom:auto;}
+  #bSet{left:12px;}
   .head{text-align:center;}
   .head h1{font-family:'Amiri',serif;font-weight:400;font-size:31px;letter-spacing:.5px;line-height:1.2;}
   .head p{font-size:12.5px;color:var(--muted);margin-top:5px;font-weight:300;letter-spacing:.2px;}
@@ -75,7 +88,7 @@
             font-size:10.5px;color:var(--gold);opacity:.9;font-weight:400;}
   .tile .dn i{width:5px;height:5px;border-radius:50%;background:var(--gold);display:block;}
   .tile[data-done="1"]{border-color:rgba(230,192,123,.32);background:rgba(230,192,123,.055);}
-  .foot{text-align:center;font-size:11.5px;color:var(--faint);font-weight:300;margin-top:10px;}
+  .foot{text-align:center;font-size:11.5px;color:var(--faint);font-weight:300;margin-top:10px;line-height:1.6;}
 
   /* ---------- counter ---------- */
   #count{justify-content:space-between;align-items:center;}
@@ -87,6 +100,13 @@
           transition:background .4s,transform .4s var(--ease);}
   .pips b.fill{background:var(--gold);}
   .pips b.now{background:rgba(230,192,123,.55);transform:scale(1.5);}
+  .pchip{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);font-weight:300;}
+  .pchip[hidden]{display:none;}
+  .pchip i{width:7px;height:7px;border-radius:50%;background:var(--faint);display:block;
+           transition:background .3s,box-shadow .3s;}
+  .pchip.wait i{animation:pulse 1.2s ease-in-out infinite;}
+  .pchip.near i{background:var(--gold);box-shadow:0 0 0 4px rgba(230,192,123,.18);}
+  @keyframes pulse{50%{opacity:.2;}}
 
   .cMid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
         transition:opacity .8s var(--ease);}
@@ -118,6 +138,13 @@
   .hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 74px);left:0;right:0;text-align:center;
         font-size:12px;color:var(--faint);font-weight:300;transition:opacity .7s var(--ease);}
 
+  /* upside-down counter, for a phone placed with its top (the sensor) toward the head */
+  #count.flip{transform:rotate(180deg) scale(.985);
+    padding-top:calc(max(env(safe-area-inset-top),env(safe-area-inset-bottom)) + 22px);
+    padding-bottom:calc(max(env(safe-area-inset-top),env(safe-area-inset-bottom)) + 22px);}
+  #count.flip.on{transform:rotate(180deg);}
+  #tash.flip{transform:rotate(180deg);}
+
   /* ---------- tashahhud overlay ---------- */
   #tash{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
         gap:14px;pointer-events:none;}
@@ -130,15 +157,15 @@
   #tash.show #tWord,#tash.show #tSub{opacity:1;transform:none;filter:blur(0);}
 
   /* ---------- done ---------- */
-  #done{justify-content:center;align-items:center;text-align:center;gap:0;}
+  #done{align-items:center;text-align:center;overflow-y:auto;}
+  .dBody{margin:auto 0;display:flex;flex-direction:column;align-items:center;padding:12px 0 28px;}
   .dTop{font-family:'Amiri',serif;font-size:40px;color:var(--gold);letter-spacing:1px;}
   .dRule{width:46px;height:1px;background:var(--hair);margin:30px 0 28px;}
   .dSay{font-size:12.5px;color:var(--muted);font-weight:300;margin-bottom:9px;letter-spacing:.3px;}
   .dName{font-family:'Amiri',serif;font-size:52px;line-height:1.14;}
   .dMeta{font-size:13px;color:var(--muted);font-weight:300;margin-top:12px;}
   .dTime{font-size:12px;color:var(--faint);font-weight:300;margin-top:5px;}
-  .dActs{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 26px);left:22px;right:22px;
-        display:flex;flex-direction:column;align-items:center;gap:9px;}
+  .dActs{width:100%;display:flex;flex-direction:column;align-items:center;gap:9px;padding-bottom:4px;}
   .btn{width:100%;max-width:330px;padding:16px;border-radius:16px;border:1px solid rgba(230,192,123,.42);
        background:rgba(230,192,123,.1);color:var(--gold);font-family:'Amiri',serif;font-size:19px;
        cursor:pointer;transition:transform .16s var(--ease),background .2s;}
@@ -148,17 +175,90 @@
   #bNext{animation:nxIn .5s var(--ease) both .25s;}
   @keyframes nxIn{from{opacity:0;transform:translateY(9px);}to{opacity:1;transform:none;}}
 
+  /* ---------- settings ---------- */
+  #set{overflow-y:auto;gap:30px;}
+  .sHead{display:flex;align-items:center;padding-top:4px;}
+  .sHead h2{flex:1;text-align:center;font-family:'Amiri',serif;font-weight:400;font-size:29px;line-height:1.2;}
+  .sHead::after{content:"";flex:none;width:34px;}   /* balances the back button */
+  #bBack{position:static;flex:none;margin-right:-10px;}
+  .sec h3{font-size:12.5px;font-weight:400;color:var(--muted);margin:0 2px 11px;letter-spacing:.3px;}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--hair);
+       border-radius:16px;background:rgba(255,255,255,.025);}
+  .seg button{border:none;background:none;color:var(--muted);font-family:inherit;font-size:15px;
+       padding:12px 6px;border-radius:12px;cursor:pointer;transition:background .25s,color .25s;}
+  .seg button[aria-checked="true"]{background:rgba(230,192,123,.13);color:var(--gold);}
+  .seg button:disabled{opacity:.35;cursor:default;}
+  .note{font-size:12.5px;line-height:1.8;color:var(--muted);font-weight:300;margin:11px 2px 0;}
+  .note.warn{color:rgba(230,192,123,.8);}
+  .note[hidden],.prox[hidden],.link[hidden]{display:none;}
+
+  .prox{margin-top:22px;}
+  .kv{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px;}
+  .kv span{font-size:14px;}
+  .kv output{font-family:'Amiri',serif;font-size:24px;color:var(--gold);line-height:1;}
+  .range{position:relative;margin:14px 0 4px;transition:opacity .3s;}
+  .range.dull{opacity:.45;}
+  .range input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin:0;
+       background:transparent;cursor:pointer;--p:50%;}
+  .range input::-webkit-slider-runnable-track{height:4px;border-radius:4px;
+       background:linear-gradient(to left,rgba(230,192,123,.6) var(--p),rgba(243,239,230,.13) var(--p));}
+  .range input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;
+       margin-top:-9px;border-radius:50%;background:var(--gold);border:4px solid #11161F;
+       box-shadow:0 0 0 1px rgba(230,192,123,.55);}
+  .range input::-moz-range-track{height:4px;border-radius:4px;background:rgba(243,239,230,.13);}
+  .range input::-moz-range-progress{height:4px;border-radius:4px;background:rgba(230,192,123,.6);}
+  .range input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--gold);
+       border:4px solid #11161F;}
+  .range input:disabled{cursor:default;opacity:.35;}
+  .mark{position:absolute;top:27px;width:0;height:0;border-left:5px solid transparent;
+        border-right:5px solid transparent;border-bottom:7px solid var(--ink);opacity:0;
+        transform:translateX(50%);transition:right .25s var(--ease),opacity .3s,border-color .3s;}
+  .mark.on{opacity:.75;}
+  .mark.near{border-bottom-color:var(--gold);opacity:1;}
+  .ends{display:flex;justify-content:space-between;margin:8px 2px 0;font-size:11px;color:var(--faint);}
+  .live{display:flex;align-items:center;gap:9px;margin:16px 2px 0;font-size:13px;color:var(--muted);}
+  .live i{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none;
+          transition:background .25s,box-shadow .25s;}
+  .live.near{color:var(--gold);}
+  .live.near i{background:var(--gold);box-shadow:0 0 0 5px rgba(230,192,123,.18);}
+  .live b{font-weight:300;color:var(--faint);}
+
+  .trow{display:flex;align-items:center;justify-content:space-between;gap:16px;
+        margin-top:24px;padding-top:20px;border-top:1px solid var(--hair);}
+  .trow span{font-size:14px;}
+  .trow .note{margin:6px 0 0;}
+  .sw{position:relative;flex:none;width:52px;height:30px;border-radius:30px;cursor:pointer;
+      border:1px solid var(--hair);background:rgba(255,255,255,.06);transition:background .25s,border-color .25s;}
+  .sw i{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);
+        transition:right .25s var(--ease),background .25s;}
+  .sw[aria-checked="true"]{background:rgba(230,192,123,.2);border-color:rgba(230,192,123,.45);}
+  .sw[aria-checked="true"] i{right:25px;background:var(--gold);}
+
+  .step{display:flex;align-items:center;justify-content:space-between;padding:6px;
+        border:1px solid var(--hair);border-radius:16px;background:rgba(255,255,255,.025);}
+  .step button{width:52px;height:46px;border-radius:12px;border:none;background:none;color:var(--ink);
+        font-family:inherit;font-size:26px;line-height:1;cursor:pointer;transition:background .2s,opacity .2s;}
+  .step button:active{background:rgba(255,255,255,.07);}
+  .step button:disabled{opacity:.18;cursor:default;}
+  .step output{font-family:'Amiri',serif;font-size:25px;color:var(--gold);}
+  .link{display:block;background:none;border:none;color:var(--muted);font-family:inherit;font-size:12.5px;
+        text-decoration:underline;text-underline-offset:4px;margin:12px 2px 0;padding:4px 0;cursor:pointer;}
+
   /* ---------- bits ---------- */
   .rip{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) scale(.2);
        opacity:.5;animation:rip .65s var(--ease) forwards;}
   @keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0;}}
   #nosleep{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;
            pointer-events:none;border:0;}
-  #toast{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 86px);left:50%;transform:translateX(-50%) translateY(8px);
-    background:rgba(12,16,20,.9);border:1px solid var(--hair);border-radius:999px;padding:9px 17px;
-    font-size:12.5px;color:var(--muted);font-weight:300;opacity:0;pointer-events:none;
-    transition:opacity .3s,transform .3s var(--ease);white-space:nowrap;}
+  #toast{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 86px);left:50%;
+    transform:translateX(-50%) translateY(8px);width:max-content;max-width:calc(100% - 40px);
+    background:rgba(12,16,20,.92);border:1px solid var(--hair);border-radius:999px;padding:9px 17px;
+    font-size:12.5px;line-height:1.5;text-align:center;color:var(--muted);font-weight:300;opacity:0;pointer-events:none;
+    transition:opacity .3s,transform .3s var(--ease);}
   #toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+  #toast.flip{bottom:auto;top:calc(env(safe-area-inset-top) + 86px);
+    transform:translateX(-50%) translateY(-8px) rotate(180deg);}
+  #toast.flip.on{transform:translateX(-50%) translateY(0) rotate(180deg);}
 
   @media (max-height:680px){
     .ring{width:172px;height:172px;} .rNum{font-size:82px;}
@@ -179,12 +279,18 @@
 
   <!-- ================= HOME ================= -->
   <section id="home" class="screen">
+    <button class="iconbtn" id="bSet" aria-label="الإعدادات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <path d="M4 7.5h9.5M18.5 7.5H20M4 16.5h1.5M10.5 16.5H20"/>
+        <circle cx="16" cy="7.5" r="2.4"/><circle cx="8" cy="16.5" r="2.4"/>
+      </svg>
+    </button>
     <div class="head">
       <h1>اختر الصلاة</h1>
       <p id="hijri"></p>
     </div>
     <div class="grid" id="grid"></div>
-    <div class="foot">المس أي مكان في الشاشة عند كل سجود</div>
+    <div class="foot" id="foot">المس أي مكان في الشاشة عند كل سجود</div>
   </section>
 
   <!-- ================= COUNTER ================= -->
@@ -192,6 +298,7 @@
     <div class="cTop" id="cTop">
       <div class="cName" id="cName">صلاة الظهر</div>
       <div class="pips" id="pips"></div>
+      <div class="pchip" id="pchip" hidden><i></i><span id="pchipTxt">حساس القرب</span></div>
     </div>
 
     <div class="cMid" id="cMid">
@@ -221,16 +328,68 @@
 
   <!-- ================= DONE ================= -->
   <section id="done" class="screen">
-    <div class="dTop">تقبّل الله</div>
-    <div class="dRule"></div>
-    <div class="dSay">الصلاة التي أدّيتها الآن</div>
-    <div class="dName" id="dName">صلاة الظهر</div>
-    <div class="dMeta" id="dMeta"></div>
-    <div class="dTime" id="dTime"></div>
+    <div class="dBody">
+      <div class="dTop">تقبّل الله</div>
+      <div class="dRule"></div>
+      <div class="dSay">الصلاة التي أدّيتها الآن</div>
+      <div class="dName" id="dName">صلاة الظهر</div>
+      <div class="dMeta" id="dMeta"></div>
+      <div class="dTime" id="dTime"></div>
+    </div>
     <div class="dActs">
       <button class="btn" id="bNext" hidden></button>
       <button class="btn" id="bHome">رجوع إلى الصلوات</button>
       <button class="ui" id="bResume">لم أُتِمّ بعد — متابعة العدّ</button>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section id="set" class="screen">
+    <div class="sHead">
+      <button class="iconbtn" id="bBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg>
+      </button>
+      <h2>الإعدادات</h2>
+    </div>
+
+    <div class="sec">
+      <h3 id="hMode">طريقة العدّ</h3>
+      <div class="seg" id="seg" role="radiogroup" aria-labelledby="hMode">
+        <button role="radio" data-v="touch">لمس الشاشة</button>
+        <button role="radio" data-v="prox">حساس القرب</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <p class="note warn" id="proxNA" hidden></p>
+
+      <div class="prox" id="proxBox" hidden>
+        <div class="kv"><span id="hDist">مسافة التفعيل</span><output id="distVal" for="dist"></output></div>
+        <div class="range" id="rangeBox">
+          <input type="range" id="dist" min="0.5" max="5" step="0.5" value="5" aria-labelledby="hDist">
+          <i class="mark" id="mark"></i>
+        </div>
+        <div class="ends"><span id="endMin"></span><span id="endMax"></span></div>
+        <div class="live" id="live"><i></i><span id="liveTxt">قرّب يدك من أعلى الجوال لتجربته</span><b id="liveRead"></b></div>
+        <p class="note" id="binNote" hidden>حساس جوالك لا يقيس المسافة، بل يعرف «قريب» و«بعيد» فقط، فيعمل على مسافة ثابتة يحددها الجوال ولن يغيّرها المؤشر.</p>
+
+        <div class="trow">
+          <div>
+            <span id="hFlip">اقلب الشاشة</span>
+            <p class="note">إن وضعت الجوال وأعلاه جهتك، فعّلها لتقرأ الشاشة معتدلة.</p>
+          </div>
+          <button class="sw" id="swFlip" role="switch" aria-checked="false" aria-labelledby="hFlip"><i></i></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>حجم العناصر</h3>
+      <div class="step">
+        <button id="szDown" aria-label="أصغر">−</button>
+        <output id="szVal">١٠٠٪</output>
+        <button id="szUp" aria-label="أكبر">+</button>
+      </div>
+      <button class="link" id="szReset" hidden>إعادة الضبط</button>
     </div>
   </section>
 
@@ -239,8 +398,7 @@
     <source src="data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAM6EU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggMk7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECncAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYhJL0NWeXrc7JyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAvrwgDgibCBQLqBQJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYhJL0NWeXrc7GfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDMuMDAwMDAwMDAwAB9DtnVBf+eBAKOqgQAAgPACAJ0BKkAAQAAARwiFhYiFhIgCAgAGcDxCYAqyIPcwAP7/q1CAo5aBAMgA0QEAARAQABgAGFgv9AAIjoAAo5aBAZAA0QEAARAQABgAGFgv9AAIjoAAo5aBAlgA0QEAARAQABgAGFgv9AAIjoAAo5aBAyAA0QEAARAQABgAGFgv9AAIjoAAo5aBA+gA0QEAARAQABgAGFgv9AAIjoAAo5aBBLAA0QEAARAQABgAGFgv9AAIjoAAo5aBBXgA0QEAARAQFGAAYWC/0AAiOgAAo5aBBkAA0QEAARAQABgAGFgv9AAIjoAAo5aBBwgA0QEAARAQABgAGFgv9AAIjoAAo5aBB9AA0QEAARAQABgAGFgv9AAIjoAAo5aBCJgA0QEAARAQABgAGFgv9AAIjoAAo5aBCWAA0QEAARAQABgAGFgv9AAIjoAAo5aBCigA0QEAARAQABgAGFgv9AAIjoAAo5aBCvAA0QEAARAQABgAGFgv9AAIjoAAHFO7a5G7j7OBALeK94EB8YIBn/CBAw==" type="video/webm">
     <source src="data:video/mp4;base64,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" type="video/mp4">
   </video>
-
-  <div id="toast"></div>
+  <div id="toast" role="status"></div>
 </div>
 
 <script>
@@ -257,10 +415,14 @@ var PRAYERS = [
   {id:'open',   name:'لامحدود',     short:'لامحدود',rakaat:null, a:'#0F1412', b:'#1E2A24'}
 ];
 
-var COOLDOWN = 1500;   // ms between counted touches
-var HOLD     = 7000;   // ms the word تشهد stays on screen
-var DAY_START   = 4;          // hour the prayer day turns over, so a late Isha still counts for its evening
-var SESSION_TTL = 30*60*1000; // an unfinished count is restored if the app reopens within this long
+var COOLDOWN     = 1500;  // ms between counted sujood, by touch or by sensor
+var HOLD         = 7000;  // ms the word تشهد stays on screen
+var DAY_START    = 4;     // hour the prayer day turns over, so a late Isha still counts for its evening
+var SESSION_TTL  = 30*60*1000; // an unfinished count is restored if the app reopens within this long
+var PROX_GRACE   = 10000; // ms after a prayer starts before the sensor counts: time to put the phone down
+var PROX_FAR_MIN = 600;   // ms the sensor must read "far" before the next "near" counts (filters flicker)
+var HAND_GUARD   = 4000;  // a button pressed this soon after a sensor count means a hand, not a head, did it
+var SCALE_MIN = 0.8, SCALE_MAX = 1.5, SCALE_STEP = 0.1;
 
 /* inside the APK the screen is kept on natively (FLAG_KEEP_SCREEN_ON) */
 var NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -274,9 +436,14 @@ function rakWord(n){
   if(n<=10) return ar(n)+' ركعات';
   return ar(n)+' ركعة';
 }
+function cm(x){
+  var v=Math.round(x*10)/10;
+  return ar(v%1===0?String(v):v.toFixed(1)).replace('.','٫')+' سم';
+}
 function $(id){return document.getElementById(id);}
 function byId(id){for(var i=0;i<PRAYERS.length;i++){if(PRAYERS[i].id===id)return PRAYERS[i];}return null;}
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
 function nowTime(){
   try{return new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});}
   catch(e){var d=new Date();return ar(d.getHours())+':'+ar(('0'+d.getMinutes()).slice(-2));}
@@ -343,13 +510,87 @@ function restoreSession(){
   });
 }
 
+/* ---------------- settings ---------------- */
+// mode: 'touch' | 'prox'   dist: sensor trigger distance in cm (0 = default)
+// flip: counter drawn upside down   scale: size of everything on screen
+var CFG={mode:'touch',dist:0,flip:false,scale:1};
+function loadCfg(){
+  return store.get('salah:cfg').then(function(raw){
+    if(raw){try{var c=JSON.parse(raw);for(var k in CFG){if(c&&c[k]!==undefined)CFG[k]=c[k];}}catch(e){}}
+    CFG.scale=clamp(+CFG.scale||1,SCALE_MIN,SCALE_MAX);
+    applyScale();
+  });
+}
+function saveCfg(){store.set('salah:cfg',JSON.stringify(CFG));}
+function applyScale(){document.documentElement.style.setProperty('--scale',String(CFG.scale));}
+
+/* ---------------- proximity sensor ---------------- */
+/* The native side (native/ProximityPlugin.java) streams raw readings; the
+   near/far decision is made here so the distance slider can move the line.
+   Plain browsers have no proximity API at all, so outside the APK this
+   reports itself unavailable and the app counts by touch. */
+var Prox=(function(){
+  var C=window.Capacitor;
+  var bridge=!!(C&&typeof C.nativePromise==='function'&&typeof C.addListener==='function'&&
+                C.isNativePlatform&&C.isNativePlatform());
+  var info=null,handle=null,cb=null,seen={},kinds=0,changes=0,prev=null,last=null;
+  function call(m){return C.nativePromise('Proximity',m,{});}
+  function note(r){
+    var k=String(Math.round(r.d*10)/10);
+    if(!seen[k]){seen[k]=1;kinds++;}
+    if(prev!==null&&k!==prev)changes++;
+    prev=k;last=r;
+  }
+  return {
+    probe:function(){
+      if(info)return Promise.resolve(info);
+      if(!bridge){info={available:false,why:'web'};return Promise.resolve(info);}
+      return call('info').then(function(r){
+        info={available:!!(r&&r.available),why:'none',maxRange:+(r&&r.maxRange)||5};
+        return info;
+      },function(){info={available:false,why:'none'};return info;});
+    },
+    ok:function(){return !!(info&&info.available);},
+    why:function(){return info?info.why:'';},
+    maxRange:function(){return clamp((info&&info.maxRange)||5,1,10);},
+    last:function(){return last;},
+    // true: only ever reports two values (near/far at a fixed hardware distance)
+    // false: reports real distances; null: not enough readings yet
+    binary:function(){return kinds>=3?false:(kinds===2&&changes>=2?true:null);},
+    start:function(fn){
+      cb=fn;
+      if(!this.ok()||handle)return;
+      handle=C.addListener('Proximity','change',function(d){
+        if(!d||typeof d.distance!=='number')return;
+        var r={d:d.distance,max:+d.maxRange||info.maxRange,t:Date.now()};
+        note(r);
+        if(cb)cb(r);
+      });
+      call('start').catch(function(){});
+    },
+    stop:function(){
+      cb=null;
+      if(!handle)return;
+      try{handle.remove();}catch(e){}
+      handle=null;
+      call('stop').catch(function(){});
+    }
+  };
+})();
+function proxOn(){return CFG.mode==='prox'&&Prox.ok();}
+function threshold(){
+  var m=Prox.maxRange();
+  return CFG.dist?clamp(CFG.dist,0.5,m):Math.min(m,5);
+}
+function isNear(d){return d<threshold();}
+
 /* ---------------- state ---------------- */
-var S={screen:'home',prayer:null,sujood:0,last:0,tash:false,timers:[]};
+var S={screen:'home',prayer:null,sujood:0,last:0,tash:false,timers:[],proxAt:0};
 function clearTimers(){S.timers.forEach(clearTimeout);S.timers=[];}
 function later(fn,ms){S.timers.push(setTimeout(fn,ms));}
 
 function show(name){
-  ['home','count','done'].forEach(function(n){$(n).classList.toggle('on',n===name);});
+  ['home','count','done','set'].forEach(function(n){$(n).classList.toggle('on',n===name);});
   S.screen=name;
 }
 
@@ -378,6 +619,15 @@ try{
     {weekday:'long',day:'numeric',month:'long'});
 }catch(e){ $('hijri').textContent=''; }
 
+// words that depend on how sujood are counted
+function paintMode(){
+  var p=proxOn();
+  $('foot').textContent=p?'يُحسب السجود بحساس القرب. ضع الجوال مكان سجودك'
+                         :'المس أي مكان في الشاشة عند كل سجود';
+  $('hint').textContent=p?'ضع الجوال على السجادة مكان سجودك':'المس الشاشة عند كل سجود';
+  $('pchip').hidden=!p;
+}
+
 /* ---------------- start / paint counter ---------------- */
 function ambient(p){
   var r=document.documentElement.style;
@@ -389,16 +639,32 @@ function ambient(p){
 }
 function start(p){
   clearTimers();
-  S.prayer=p;S.sujood=0;S.last=0;S.tash=false;
+  S.prayer=p;S.sujood=0;S.last=0;S.tash=false;S.proxAt=0;
   $('cName').textContent=p.name;
   $('hint').style.opacity='1';
   $('bgTash').classList.remove('on');
   $('tash').classList.remove('show');
+  undim();
   ambient(p);
+  paintMode();
   paintCounter();
+  enterCount();
+}
+// shared by a new prayer and "متابعة العدّ"
+function enterCount(){
+  flip(proxOn()&&CFG.flip);
   show('count');
   stayAwake();
+  if(proxOn())proxCount();
 }
+function leaveCount(){proxStop();setFlip($('tash'),false);setFlip($('toast'),false);}
+function flip(on){['count','tash','toast'].forEach(function(id){setFlip($(id),!!on);});}
+// switch orientation instantly; a 180° turn mid-fade would be distracting
+function setFlip(el,on){
+  if(el.classList.contains('flip')===on)return;
+  el.style.transition='none';el.classList.toggle('flip',on);void el.offsetWidth;el.style.transition='';
+}
+
 function rakOf(){return Math.max(1,Math.ceil(S.sujood/2));}
 function sujOf(){return S.sujood===0?0:((S.sujood-1)%2)+1;}
 
@@ -420,8 +686,9 @@ function paintCounter(){
     pips.innerHTML='<b class="'+(S.sujood?'fill':'')+'"></b>';
   }
 }
+function undim(){['cTop','cMid','cBot'].forEach(function(id){$(id).classList.remove('dim');});}
 
-/* ---------------- counting ---------------- */
+/* ---------------- counting by touch ---------------- */
 function ripple(x,y,ok){
   var e=document.createElement('span');
   e.className='rip';
@@ -432,10 +699,18 @@ function ripple(x,y,ok){
   setTimeout(function(){e.remove();},700);
 }
 
+var tapHintAt=0;
 document.addEventListener('pointerdown',function(e){
   if(S.screen!=='count')return;
   if(e.isPrimary===false)return;
-  if(e.target.closest('.ui,.btn,.tile'))return;
+  var onButton=!!e.target.closest('.ui,.btn,.tile');
+  if(proxOn()){
+    // the sensor counts now; a hand reaching for a button must not
+    if(onButton)handGuard();
+    else if(Date.now()-tapHintAt>3000){tapHintAt=Date.now();toast('العدّ الآن بحساس القرب');}
+    return;
+  }
+  if(onButton)return;
   if(S.tash)return;
   var t=Date.now();
   if(t-S.last<COOLDOWN){ripple(e.clientX,e.clientY,false);return;}
@@ -443,6 +718,47 @@ document.addEventListener('pointerdown',function(e){
   ripple(e.clientX,e.clientY,true);
   tick();
 },{passive:true});
+
+/* ---------------- counting by proximity sensor ---------------- */
+var PX={near:false,farSince:0,readyAt:0,t:null};
+function chip(state){
+  var c=$('pchip');
+  c.classList.toggle('wait',state==='wait');
+  c.classList.toggle('near',state==='near');
+  $('pchipTxt').textContent=Date.now()<PX.readyAt?'ضع الجوال مكانه':'حساس القرب جاهز';
+}
+function proxCount(){
+  PX.near=false;PX.farSince=0;PX.readyAt=Date.now()+PROX_GRACE;
+  chip('wait');
+  clearTimeout(PX.t);
+  PX.t=setTimeout(function(){chip(PX.near?'near':'ready');},PROX_GRACE+50);
+  Prox.start(function(r){
+    var now=Date.now();
+    if(!isNear(r.d)){
+      if(PX.near||!PX.farSince)PX.farSince=now;
+      PX.near=false;
+      chip(now<PX.readyAt?'wait':'ready');
+      return;
+    }
+    var edge=!PX.near;
+    PX.near=true;
+    chip('near');
+    if(!edge||now<PX.readyAt||S.tash)return;            // still near / putting the phone down / تشهد
+    if(!PX.farSince||now-PX.farSince<PROX_FAR_MIN)return; // a flicker, not a new sujood
+    if(now-S.last<COOLDOWN)return;
+    S.last=now;S.proxAt=now;
+    tick();
+  });
+}
+function proxStop(){clearTimeout(PX.t);Prox.stop();}
+// A sensor count right before a button press was the hand reaching for the
+// phone (picking it up to end an open prayer, or to press تراجع). Take it back.
+function handGuard(){
+  if(!S.proxAt||Date.now()-S.proxAt>HAND_GUARD)return;
+  S.proxAt=0;
+  dropLast();
+  toast('لم يُحسب: كانت يدك قرب الحساس');
+}
 
 function tick(){
   S.sujood++;
@@ -457,6 +773,13 @@ function tick(){
   var isFinal = !!p.rakaat && rak===p.rakaat;
   var isMid   = p.rakaat ? (rak===2 && p.rakaat>2) : (rak%2===0);
   if(isFinal||isMid) tashahhud(isFinal,p.rakaat?null:true);
+}
+// one sujood back: تراجع, and the hand guard
+function dropLast(){
+  if(S.sujood===0)return;
+  clearTimers();
+  if(S.tash){S.tash=false;$('tash').classList.remove('show');$('bgTash').classList.remove('on');undim();}
+  S.sujood--;S.last=0;paintCounter();saveSession();
 }
 
 /* ---------------- tashahhud moment ---------------- */
@@ -473,7 +796,7 @@ function tashahhud(isFinal,openMode){
       $('bgTash').classList.remove('on');
       S.tash=false;
       if(isFinal){ finish(); }
-      else{ $('cTop').classList.remove('dim');$('cMid').classList.remove('dim');$('cBot').classList.remove('dim'); }
+      else{ undim(); }
     },900);
   },420+HOLD);
 }
@@ -481,11 +804,12 @@ function tashahhud(isFinal,openMode){
 /* ---------------- finish ---------------- */
 function finish(){
   clearTimers();
+  leaveCount();
   var p=S.prayer,rak=rakOf(),time=nowTime();
   $('dName').textContent = p.rakaat?p.name:'نافلة';
   $('dMeta').textContent = rakWord(rak);
   $('dTime').textContent = 'تمّت الساعة '+time;
-  $('cTop').classList.remove('dim');$('cMid').classList.remove('dim');$('cBot').classList.remove('dim');
+  undim();
   clearSession();
   if(p.rakaat) saveDone(p.id,time,rak);
 
@@ -508,18 +832,16 @@ function finish(){
 
 /* ---------------- buttons ---------------- */
 var exitArmed=false,exitT=null;
-$('bExit').addEventListener('click',function(){
+function exitPress(){
   if(S.sujood===0){goHome();return;}
   if(exitArmed){goHome();return;}
   exitArmed=true;toast('اضغط مرة أخرى للخروج دون حفظ');
   clearTimeout(exitT);exitT=setTimeout(function(){exitArmed=false;},2600);
-});
+}
+$('bExit').addEventListener('click',exitPress);
 $('bUndo').addEventListener('click',function(){
   if(S.sujood===0)return;
-  clearTimers();
-  if(S.tash){S.tash=false;$('tash').classList.remove('show');$('bgTash').classList.remove('on');
-    $('cTop').classList.remove('dim');$('cMid').classList.remove('dim');$('cBot').classList.remove('dim');}
-  S.sujood--;S.last=0;paintCounter();saveSession();buzz(15);
+  dropLast();buzz(15);
 });
 $('bEnd').addEventListener('click',function(){
   if(S.sujood===0){goHome();return;}
@@ -530,16 +852,17 @@ $('bNext').addEventListener('click',function(){
   if(p) start(p);
 });
 $('bHome').addEventListener('click',goHome);
-$('bResume').addEventListener('click',function(){ show('count'); saveSession(); stayAwake(); });
+$('bResume').addEventListener('click',function(){ enterCount(); saveSession(); });
 
 function goHome(){
   clearTimers();exitArmed=false;clearSession();
-  S.prayer=null;S.sujood=0;S.tash=false;
+  leaveCount();
+  S.prayer=null;S.sujood=0;S.tash=false;S.proxAt=0;
   $('bgTash').classList.remove('on');$('tash').classList.remove('show');
   var r=document.documentElement.style;
   $('bgBase').style.opacity='0';
   setTimeout(function(){r.setProperty('--a','#0A0D14');r.setProperty('--b','#131A2B');$('bgBase').style.opacity='1';},220);
-  paintTiles();show('home');
+  paintMode();paintTiles();show('home');
 }
 
 var toastT=null;
@@ -547,6 +870,111 @@ function toast(msg){
   var t=$('toast');t.textContent=msg;t.classList.add('on');
   clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on');},2400);
 }
+
+/* ---------------- settings screen ---------------- */
+function openSettings(){
+  paintSettings();
+  show('set');
+  $('set').scrollTop=0;
+  Prox.probe().then(function(){paintSettings();liveStart();});
+}
+function closeSettings(){
+  Prox.stop();
+  paintMode();
+  show('home');
+}
+function paintSettings(){
+  var ok=Prox.ok(),prox=CFG.mode==='prox',eff=ok?CFG.mode:'touch';
+  Array.prototype.forEach.call($('seg').children,function(b){
+    b.setAttribute('aria-checked',String(b.getAttribute('data-v')===eff));
+    if(b.getAttribute('data-v')==='prox')b.disabled=!ok;
+  });
+  $('modeNote').textContent=prox&&ok
+    ?'ضع الجوال على السجادة مكان سجودك ووجهه للأعلى، فيُحسب السجود حين يقترب رأسك من أعلى الجوال، حيث الحساس.'
+    :'المس أي مكان في الشاشة عند كل سجود.';
+  var why=Prox.why();
+  $('proxNA').hidden=ok||!why;
+  $('proxNA').textContent=why==='web'?'حساس القرب يعمل في تطبيق الأندرويد فقط، لا في المتصفح.'
+                                     :'لم يُعثر على حساس قرب في هذا الجوال.';
+  $('proxBox').hidden=!(prox&&ok);
+  if(prox&&ok){paintDist();paintLive(Prox.last());}
+  $('swFlip').setAttribute('aria-checked',String(!!CFG.flip));
+  $('szVal').textContent=ar(Math.round(CFG.scale*100))+'٪';
+  $('szDown').disabled=CFG.scale<=SCALE_MIN+0.001;
+  $('szUp').disabled=CFG.scale>=SCALE_MAX-0.001;
+  $('szReset').hidden=Math.abs(CFG.scale-1)<0.001;
+}
+// slider positions: 0 at the near end (right, in RTL), 1 at the far end
+function frac(v){var m=Prox.maxRange();return clamp((v-0.5)/(m-0.5),0,1);}
+function trackPos(f){return 'calc(11px + (100% - 22px) * '+f.toFixed(4)+')';}
+function paintDist(){
+  var m=Prox.maxRange(),inp=$('dist'),t=threshold();
+  inp.max=String(m);
+  inp.value=String(t);
+  inp.style.setProperty('--p',trackPos(frac(t)));
+  $('distVal').textContent=cm(t);
+  $('endMin').textContent=cm(0.5);
+  $('endMax').textContent=cm(m);
+}
+function paintLive(r){
+  var live=$('live'),mark=$('mark'),bin=Prox.binary();
+  $('binNote').hidden=bin!==true;
+  $('rangeBox').classList.toggle('dull',bin===true);
+  if(!r){
+    live.classList.remove('near');mark.className='mark';
+    $('liveTxt').textContent='قرّب يدك من أعلى الجوال لتجربته';$('liveRead').textContent='';
+    return;
+  }
+  var near=isNear(r.d);
+  live.classList.toggle('near',near);
+  $('liveTxt').textContent=near?'قريب: يُحسب سجودًا':'بعيد';
+  $('liveRead').textContent='('+cm(r.d)+')';
+  mark.style.right=trackPos(frac(r.d));
+  mark.className='mark on'+(near?' near':'');
+}
+function liveStart(){
+  if(S.screen!=='set'||!proxOn())return;
+  Prox.start(function(r){paintLive(r);});
+}
+
+$('bSet').addEventListener('click',openSettings);
+$('bBack').addEventListener('click',closeSettings);
+$('seg').addEventListener('click',function(e){
+  var b=e.target.closest('button');
+  if(!b||b.disabled)return;
+  CFG.mode=b.getAttribute('data-v');saveCfg();
+  paintSettings();
+  if(proxOn())liveStart();else Prox.stop();
+});
+$('dist').addEventListener('input',function(){
+  CFG.dist=+this.value;saveCfg();
+  paintDist();paintLive(Prox.last());
+});
+$('swFlip').addEventListener('click',function(){CFG.flip=!CFG.flip;saveCfg();paintSettings();});
+function resize(step){
+  CFG.scale=step===0?1:clamp(Math.round((CFG.scale+step*SCALE_STEP)*10)/10,SCALE_MIN,SCALE_MAX);
+  applyScale();saveCfg();paintSettings();
+}
+$('szDown').addEventListener('click',function(){resize(-1);});
+$('szUp').addEventListener('click',function(){resize(1);});
+$('szReset').addEventListener('click',function(){resize(0);});
+
+/* ---------------- Android back gesture ---------------- */
+/* With the App plugin installed, back does nothing on its own; this decides.
+   Settings closes, a prayer in progress needs a second press (same as خروج),
+   the finish screen goes home, and home leaves the app. */
+(function(){
+  var C=window.Capacitor;
+  if(!(C&&C.isNativePlatform&&C.isNativePlatform()&&C.addListener))return;
+  try{
+    C.addListener('App','backButton',function(){
+      if(S.screen==='set')closeSettings();
+      else if(S.screen==='count')exitPress();
+      else if(S.screen==='done')goHome();
+      else C.nativePromise('App','exitApp',{}).catch(function(){});
+    });
+  }catch(e){}
+})();
 
 /* ---------------- keep the screen on ---------------- */
 /* Two layers, because neither is reliable by itself:
@@ -592,7 +1020,7 @@ document.addEventListener('visibilitychange',function(){
 });
 
 /* ---------------- go ---------------- */
-loadLog().then(restoreSession);
+Promise.all([loadCfg(),Prox.probe(),loadLog()]).then(function(){paintMode();return restoreSession();});
 show('home');
 stayAwake();
 })();

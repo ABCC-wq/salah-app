@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """
-Runs after `npx cap add android`. Applies the three native tweaks the web layer
+Runs after `npx cap add android`. Applies the native pieces the web layer
 can't do on its own, then leaves the rest of the generated project untouched.
 
-  1. screen stays awake while the app is open (a sleeping screen eats touches)
+  1. MainActivity: screen stays awake (a sleeping screen eats touches) and the
+     proximity sensor plugin is registered; native/ProximityPlugin.java is
+     copied in next to it
   2. VIBRATE permission, so navigator.vibrate() confirms each count
   3. portrait lock
+  4. versionName from package.json, versionCode from the CI run number
+  5. every build signed with the same key, from repo secrets
 """
 import pathlib, re, sys
 
 root = pathlib.Path("android/app/src/main")
 
-# ---- 1. MainActivity: keep the screen on -----------------------------------
+# ---- 1. MainActivity: keep the screen on, register the sensor plugin -------
 act = next(root.glob("java/**/MainActivity.java"), None)
 if act is None:
     sys.exit("MainActivity.java not found — did `npx cap add android` run?")
@@ -26,12 +30,19 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {{
     @Override
     public void onCreate(Bundle savedInstanceState) {{
+        // must come before super.onCreate: that is where the bridge gets built
+        registerPlugin(ProximityPlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }}
 }}
 """)
 print(f"patched MainActivity ({pkg})")
+
+src = pathlib.Path("native/ProximityPlugin.java").read_text()
+src = re.sub(r"^package\s+[\w.]+;", f"package {pkg};", src, count=1, flags=re.M)
+(act.parent / "ProximityPlugin.java").write_text(src)
+print("added ProximityPlugin")
 
 # ---- 2 & 3. Manifest: vibrate permission + portrait lock -------------------
 mf = root / "AndroidManifest.xml"
