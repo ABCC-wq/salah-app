@@ -41,6 +41,10 @@ Open them from the sliders icon at the top of the prayer list.
   this and says so, because on those phones the slider has no effect.
 - **اقلب الشاشة**: draws the counter upside down, for when the phone lies with
   its top toward you so the sensor is under your head.
+- **نغمة عند التشهد**: two soft bell notes as the word تشهد appears, on by
+  default. They play at the phone's media volume, so silent mode doesn't mute
+  them; turn the switch off for the masjid. تراجع or leaving the prayer cuts
+  them short. The sound is synthesised in `www/index.html`, no audio file.
 - **حجم العناصر**: 80% to 150%, applied to every screen.
 
 The proximity sensor only exists in the APK. Opened in a browser, the option

@@ -231,6 +231,7 @@
 
   .trow{display:flex;align-items:center;justify-content:space-between;gap:16px;
         margin-top:24px;padding-top:20px;border-top:1px solid var(--hair);}
+  .trow.solo{margin-top:0;padding-top:0;border-top:none;}
   .trow span{font-size:14px;}
   .trow .note{margin:6px 0 0;}
   .sw{position:relative;flex:none;width:52px;height:30px;border-radius:30px;cursor:pointer;
@@ -391,6 +392,18 @@
     </div>
 
     <div class="sec">
+      <h3>الصوت</h3>
+      <div class="trow solo">
+        <div>
+          <span id="hChime">نغمة عند التشهد</span>
+          <p class="note">نغمة هادئة حين تظهر كلمة «تشهد». ارفع صوت الوسائط لتسمعها، وهي تعمل حتى لو كان الجوال على الصامت.</p>
+        </div>
+        <button class="sw" id="swChime" role="switch" aria-checked="true" aria-labelledby="hChime"><i></i></button>
+      </div>
+      <button class="link" id="chimeTest">استمع إليها</button>
+    </div>
+
+    <div class="sec">
       <h3>حجم العناصر</h3>
       <div class="step">
         <button id="szDown" aria-label="أصغر">−</button>
@@ -521,7 +534,8 @@ function restoreSession(){
 /* ---------------- settings ---------------- */
 // mode: 'touch' | 'prox'   dist: sensor trigger distance in cm (0 = default)
 // flip: counter drawn upside down   scale: size of everything on screen
-var CFG={mode:'touch',dist:0,flip:false,scale:1};
+// chime: soft sound when تشهد appears
+var CFG={mode:'touch',dist:0,flip:false,scale:1,chime:true};
 function loadCfg(){
   return store.get('salah:cfg').then(function(raw){
     if(raw){try{var c=JSON.parse(raw);for(var k in CFG){if(c&&c[k]!==undefined)CFG[k]=c[k];}}catch(e){}}
@@ -531,6 +545,57 @@ function loadCfg(){
 }
 function saveCfg(){store.set('salah:cfg',JSON.stringify(CFG));}
 function applyScale(){document.documentElement.style.setProperty('--scale',String(CFG.scale));}
+
+/* ---------------- tashahhud chime ---------------- */
+/* Two soft bell notes, synthesised so there is no audio file to bundle. The
+   audio output is only held open while they ring, to spare the battery. */
+var Chime=(function(){
+  var AC=window.AudioContext||window.webkitAudioContext;
+  var LEN=3.4;                                   // seconds until the last note has faded
+  var NOTES=[[0,523.25,.52],[.42,783.99,.42]];   // start (s), pitch (Hz), level: C5 then G5
+  var PARTIALS=[[1,1,1],[2,.28,.6],[3.01,.09,.35]]; // pitch ratio, level, share of the ring time
+  var ctx=null,bus=null,turn=0,idle=null;
+  function strike(c,out,at,f,level){
+    PARTIALS.forEach(function(p){
+      var o=c.createOscillator(),g=c.createGain(),end=at+2.9*p[2];
+      o.frequency.value=f*p[0];
+      g.gain.setValueAtTime(0,at);
+      g.gain.linearRampToValueAtTime(level*p[1],at+.015);
+      g.gain.exponentialRampToValueAtTime(.0001,end);
+      o.connect(g);g.connect(out);
+      o.start(at);o.stop(end+.02);
+    });
+  }
+  function hush(){
+    turn++;
+    if(!bus)return;
+    var g=bus.gain,t=ctx.currentTime;
+    g.setValueAtTime(1,t);g.linearRampToValueAtTime(0,t+.15);
+    bus=null;
+  }
+  function rest(){clearTimeout(idle);idle=setTimeout(function(){bus=null;ctx.suspend().catch(function(){});},LEN*1000+400);}
+  return {
+    play:function(){
+      if(!AC)return;
+      try{
+        if(!ctx)ctx=new AC();
+        hush();
+        var me=turn,asked=Date.now();
+        clearTimeout(idle);
+        ctx.resume().then(function(){
+          // undone meanwhile, or audio only came free long after the moment passed
+          if(me===turn&&Date.now()-asked<1000){
+            bus=ctx.createGain();bus.connect(ctx.destination);
+            var t=ctx.currentTime+.03;
+            NOTES.forEach(function(n){strike(ctx,bus,t+n[0],n[1],n[2]);});
+          }
+          rest();
+        }).catch(function(){});
+      }catch(e){}
+    },
+    stop:hush
+  };
+})();
 
 /* ---------------- proximity sensor ---------------- */
 /* The native side (native/ProximityPlugin.java) streams raw readings; the
@@ -680,7 +745,7 @@ function enterCount(){
   stayAwake();
   if(proxOn())proxCount();
 }
-function leaveCount(){proxStop();setFlip($('tash'),false);setFlip($('toast'),false);}
+function leaveCount(){proxStop();Chime.stop();setFlip($('tash'),false);setFlip($('toast'),false);}
 function flip(on){['count','tash','toast'].forEach(function(id){setFlip($(id),!!on);});}
 // switch orientation instantly; a 180° turn mid-fade would be distracting
 function setFlip(el,on){
@@ -808,7 +873,7 @@ function tick(){
 // one sujood back: تراجع, and the hand guard
 function dropLast(){
   if(S.sujood===0)return;
-  clearTimers();
+  clearTimers();Chime.stop();
   if(S.tash){S.tash=false;$('tash').classList.remove('show');$('bgTash').classList.remove('on');undim();}
   S.sujood--;S.last=0;paintCounter();saveSession();
 }
@@ -820,7 +885,7 @@ function tashahhud(isFinal,openMode){
   $('bgTash').classList.add('on');
   $('cTop').classList.add('dim');$('cMid').classList.add('dim');$('cBot').classList.add('dim');
   buzz([0,70,90,70]);
-  later(function(){$('tash').classList.add('show');},420);
+  later(function(){$('tash').classList.add('show');if(CFG.chime)Chime.play();},420);
   later(function(){
     $('tash').classList.remove('show');
     later(function(){
@@ -910,6 +975,7 @@ function openSettings(){
   Prox.probe().then(function(){paintSettings();liveStart();});
 }
 function closeSettings(){
+  Chime.stop();
   Prox.watch(null);
   Prox.stop();
   paintMode();
@@ -932,6 +998,7 @@ function paintSettings(){
   $('proxBox').hidden=!(prox&&ok);
   if(prox&&ok){paintDist();paintLive(Prox.last());paintDiag();}
   $('swFlip').setAttribute('aria-checked',String(!!CFG.flip));
+  $('swChime').setAttribute('aria-checked',String(!!CFG.chime));
   $('szVal').textContent=ar(Math.round(CFG.scale*100))+'٪';
   $('szDown').disabled=CFG.scale<=SCALE_MIN+0.001;
   $('szUp').disabled=CFG.scale>=SCALE_MAX-0.001;
@@ -1012,6 +1079,12 @@ $('dist').addEventListener('input',function(){
   paintDist();paintLive(Prox.last());
 });
 $('swFlip').addEventListener('click',function(){CFG.flip=!CFG.flip;saveCfg();paintSettings();});
+// turning it on plays it, so the switch is its own preview
+$('swChime').addEventListener('click',function(){
+  CFG.chime=!CFG.chime;saveCfg();paintSettings();
+  if(CFG.chime)Chime.play();else Chime.stop();
+});
+$('chimeTest').addEventListener('click',function(){Chime.play();});
 function resize(step){
   CFG.scale=step===0?1:clamp(Math.round((CFG.scale+step*SCALE_STEP)*10)/10,SCALE_MIN,SCALE_MAX);
   applyScale();saveCfg();paintSettings();
