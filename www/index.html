@@ -251,8 +251,6 @@
   .link{display:block;background:none;border:none;color:var(--muted);font-family:inherit;font-size:12.5px;
         text-decoration:underline;text-underline-offset:4px;margin:12px 2px 0;padding:4px 0;cursor:pointer;}
 
-  .links{display:flex;gap:22px;}
-
   /* ---------- bits ---------- */
   .rip{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) scale(.2);
        opacity:.5;animation:rip .65s var(--ease) forwards;}
@@ -397,15 +395,12 @@
       <h3>الصوت</h3>
       <div class="trow solo">
         <div>
-          <span id="hChime">نغمة عند التشهد</span>
-          <p class="note">نغمتان صاعدتان للتشهد الأوسط، وثلاث نغمات هابطة للتشهد الأخير. ارفع صوت الوسائط لتسمعها، فهي تعمل حتى لو كان الجوال على الصامت.</p>
+          <span id="hChime">نغمة عند التشهد الأوسط</span>
+          <p class="note">نغمتان هادئتان عند التشهد الأوسط، ولا صوت عند الأخير. ارفع صوت الوسائط لتسمعها، فهي تعمل حتى لو كان الجوال على الصامت.</p>
         </div>
         <button class="sw" id="swChime" role="switch" aria-checked="true" aria-labelledby="hChime"><i></i></button>
       </div>
-      <div class="links">
-        <button class="link" id="chimeMid">استمع: الأوسط</button>
-        <button class="link" id="chimeFinal">استمع: الأخير</button>
-      </div>
+      <button class="link" id="chimeTest">استمع إليها</button>
     </div>
 
     <div class="sec">
@@ -539,7 +534,7 @@ function restoreSession(){
 /* ---------------- settings ---------------- */
 // mode: 'touch' | 'prox'   dist: sensor trigger distance in cm (0 = default)
 // flip: counter drawn upside down   scale: size of everything on screen
-// chime: soft sound when تشهد appears, different for the middle and the final one
+// chime: soft sound at the middle تشهد
 var CFG={mode:'touch',dist:0,flip:false,scale:1,chime:true};
 function loadCfg(){
   return store.get('salah:cfg').then(function(raw){
@@ -551,17 +546,14 @@ function loadCfg(){
 function saveCfg(){store.set('salah:cfg',JSON.stringify(CFG));}
 function applyScale(){document.documentElement.style.setProperty('--scale',String(CFG.scale));}
 
-/* ---------------- tashahhud chime ---------------- */
-/* Soft bell notes, synthesised so there is no audio file to bundle. The middle
-   tashahhud rises (more to come), the final one falls and settles. The audio
+/* ---------------- middle tashahhud chime ---------------- */
+/* Two soft bell notes, synthesised so there is no audio file to bundle. Only the
+   middle tashahhud has a chime; the final one is silent by choice. The audio
    output is only held open while they ring, to spare the battery. */
 var Chime=(function(){
   var AC=window.AudioContext||window.webkitAudioContext;
   var RING=2.9;                                  // seconds one note takes to fade
-  var NOTES={                                    // start (s), pitch (Hz), level
-    mid:  [[0,523.25,.52],[.42,783.99,.42]],                  // C5 G5
-    final:[[0,783.99,.42],[.42,659.26,.42],[.84,523.25,.52]]  // G5 E5 C5
-  };
+  var NOTES=[[0,523.25,.52],[.42,783.99,.42]];   // start (s), pitch (Hz), level: C5 then G5
   var PARTIALS=[[1,1,1],[2,.28,.6],[3.01,.09,.35]]; // pitch ratio, level, share of the ring time
   var ctx=null,bus=null,turn=0,idle=null;
   function strike(c,out,at,f,level){
@@ -582,13 +574,12 @@ var Chime=(function(){
     g.setValueAtTime(1,t);g.linearRampToValueAtTime(0,t+.15);
     bus=null;
   }
-  function rest(notes){
-    var ms=(notes[notes.length-1][0]+RING)*1000+500;
+  function rest(){
+    var ms=(NOTES[NOTES.length-1][0]+RING)*1000+500;
     clearTimeout(idle);idle=setTimeout(function(){bus=null;ctx.suspend().catch(function(){});},ms);
   }
   return {
-    play:function(kind){
-      var notes=NOTES[kind];
+    play:function(){
       if(!AC)return;
       try{
         if(!ctx)ctx=new AC();
@@ -600,9 +591,9 @@ var Chime=(function(){
           if(me===turn&&Date.now()-asked<1000){
             bus=ctx.createGain();bus.connect(ctx.destination);
             var t=ctx.currentTime+.03;
-            notes.forEach(function(n){strike(ctx,bus,t+n[0],n[1],n[2]);});
+            NOTES.forEach(function(n){strike(ctx,bus,t+n[0],n[1],n[2]);});
           }
-          rest(notes);
+          rest();
         }).catch(function(){});
       }catch(e){}
     },
@@ -898,7 +889,7 @@ function tashahhud(isFinal,openMode){
   $('bgTash').classList.add('on');
   $('cTop').classList.add('dim');$('cMid').classList.add('dim');$('cBot').classList.add('dim');
   buzz([0,70,90,70]);
-  later(function(){$('tash').classList.add('show');if(CFG.chime)Chime.play(isFinal?'final':'mid');},420);
+  later(function(){$('tash').classList.add('show');if(CFG.chime&&!isFinal)Chime.play();},420);
   later(function(){
     $('tash').classList.remove('show');
     later(function(){
@@ -1095,10 +1086,9 @@ $('swFlip').addEventListener('click',function(){CFG.flip=!CFG.flip;saveCfg();pai
 // turning it on plays it, so the switch is its own preview
 $('swChime').addEventListener('click',function(){
   CFG.chime=!CFG.chime;saveCfg();paintSettings();
-  if(CFG.chime)Chime.play('mid');else Chime.stop();
+  if(CFG.chime)Chime.play();else Chime.stop();
 });
-$('chimeMid').addEventListener('click',function(){Chime.play('mid');});
-$('chimeFinal').addEventListener('click',function(){Chime.play('final');});
+$('chimeTest').addEventListener('click',function(){Chime.play();});
 function resize(step){
   CFG.scale=step===0?1:clamp(Math.round((CFG.scale+step*SCALE_STEP)*10)/10,SCALE_MIN,SCALE_MAX);
   applyScale();saveCfg();paintSettings();
