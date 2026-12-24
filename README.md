@@ -41,7 +41,7 @@ Open them from the sliders icon at the top of the prayer list.
   this and says so, because on those phones the slider has no effect.
 - **اقلب الشاشة**: draws the counter upside down, for when the phone lies with
   its top toward you so the sensor is under your head.
-- **نغمة عند التشهد الأوسط**: two soft bell notes at the middle tashahhud (and
+- **نغمة عند التشهد الأوسط**: one soft, low bowl note at the middle tashahhud (and
   every one in لامحدود), on by default. The final tashahhud is silent, so الفجر
   has no chime. They play at the phone's media volume, so silent mode doesn't mute
   them; turn the switch off for the masjid. تراجع or leaving the prayer cuts

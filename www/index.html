@@ -396,7 +396,7 @@
       <div class="trow solo">
         <div>
           <span id="hChime">نغمة عند التشهد الأوسط</span>
-          <p class="note">نغمتان هادئتان عند التشهد الأوسط، ولا صوت عند الأخير. ارفع صوت الوسائط لتسمعها، فهي تعمل حتى لو كان الجوال على الصامت.</p>
+          <p class="note">نغمة هادئة قصيرة عند التشهد الأوسط، ولا صوت عند الأخير. ارفع صوت الوسائط لتسمعها، فهي تعمل حتى لو كان الجوال على الصامت.</p>
         </div>
         <button class="sw" id="swChime" role="switch" aria-checked="true" aria-labelledby="hChime"><i></i></button>
       </div>
@@ -547,21 +547,22 @@ function saveCfg(){store.set('salah:cfg',JSON.stringify(CFG));}
 function applyScale(){document.documentElement.style.setProperty('--scale',String(CFG.scale));}
 
 /* ---------------- middle tashahhud chime ---------------- */
-/* Two soft bell notes, synthesised so there is no audio file to bundle. Only the
+/* One soft, low bowl note, synthesised so there is no audio file to bundle. Only the
    middle tashahhud has a chime; the final one is silent by choice. The audio
-   output is only held open while they ring, to spare the battery. */
+   output is only held open while it rings, to spare the battery. */
 var Chime=(function(){
   var AC=window.AudioContext||window.webkitAudioContext;
-  var RING=0.9;                                  // seconds one note takes to fade
-  var NOTES=[[0,523.25,.52],[.16,783.99,.42]];   // start (s), pitch (Hz), level: C5 then G5
-  var PARTIALS=[[1,1,1],[2,.28,.6],[3.01,.09,.35]]; // pitch ratio, level, share of the ring time
+  var RING=1.5;                                  // seconds one note takes to fade
+  var NOTES=[[0,392,.42]];                       // start (s), pitch (Hz), level: a single G4
+  // pitch ratio, level, share of the ring time; the near-equal pair gives the slow shimmer of a bowl
+  var PARTIALS=[[1,1,1],[1.006,.6,1],[2.71,.3,.5]];
   var ctx=null,bus=null,turn=0,idle=null;
   function strike(c,out,at,f,level){
     PARTIALS.forEach(function(p){
       var o=c.createOscillator(),g=c.createGain(),end=at+RING*p[2];
       o.frequency.value=f*p[0];
       g.gain.setValueAtTime(0,at);
-      g.gain.linearRampToValueAtTime(level*p[1],at+.015);
+      g.gain.linearRampToValueAtTime(level*p[1],at+.006);
       g.gain.exponentialRampToValueAtTime(.0001,end);
       o.connect(g);g.connect(out);
       o.start(at);o.stop(end+.02);
